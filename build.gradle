@@ -1,0 +1,41 @@
+plugins {
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+def lwjglVersion = '2.9.3'
+def os = System.getProperty('os.name').toLowerCase()
+def nativesOs = os.contains('win') ? 'windows' : os.contains('mac') ? 'osx' : 'linux'
+
+configurations { natives }
+
+dependencies {
+    implementation "org.lwjgl.lwjgl:lwjgl:$lwjglVersion"
+    implementation "org.lwjgl.lwjgl:lwjgl_util:$lwjglVersion"
+    natives "org.lwjgl.lwjgl:lwjgl-platform:$lwjglVersion:natives-$nativesOs"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('extractNatives', Copy) {
+    from { configurations.natives.collect { zipTree(it) } }
+    into layout.buildDirectory.dir('natives')
+    exclude 'META-INF/**'
+}
+
+application {
+    mainClass = 'com.mojang.minecraft.Launcher'
+}
+
+tasks.named('run') {
+    dependsOn 'extractNatives'
+    workingDir = file('run')
+    doFirst { workingDir.mkdirs() }
+    systemProperty 'org.lwjgl.librarypath', layout.buildDirectory.dir('natives').get().asFile.absolutePath
+}
